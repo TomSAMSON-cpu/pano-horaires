@@ -135,20 +135,26 @@ def main():
                 index_profil[cle] = len(profils)
                 profils.append(cle)
             codes.append(index_profil[cle])
-        if not any(profils):
+        # Jours reellement couverts pour ce quai et cette ligne : du premier au dernier jour
+        # avec des bus (le GTFS peut annoncer une fin plus lointaine que les horaires publies)
+        pleins = [i for i, c in enumerate(codes) if profils[c]]
+        if not pleins:
             continue  # aucun depart sur la periode
         if len(profils) > len(CHIFFRES):
             print("trop de profils differents pour", arret, ligne, "- ignore")
             continue
-        # Semaine type : le profil le plus frequent de chaque jour de la semaine
+        i0, i1 = pleins[0], pleins[-1]
+        codes_q, jours_q = codes[i0:i1 + 1], jours[i0:i1 + 1]
+        # Semaine type (apres le dernier jour) : le profil le plus frequent de chaque jour
+        # de la semaine sur cette periode
         semaine = []
         for wd in [6, 0, 1, 2, 3, 4, 5]:  # dimanche ... samedi
-            c = Counter(codes[i] for i, d in enumerate(jours) if d.weekday() == wd)
+            c = Counter(codes_q[i] for i, d in enumerate(jours_q) if d.weekday() == wd)
             semaine.append(c.most_common(1)[0][0] if c else 0)
 
         lignes = ["PANO1", "Q " + arret, "L " + ligne,
-                  "V %s %s" % (debut.strftime("%Y%m%d"), fin.strftime("%Y%m%d")),
-                  "J " + "".join(CHIFFRES[c] for c in codes),
+                  "V %s %s" % (jours_q[0].strftime("%Y%m%d"), jours_q[-1].strftime("%Y%m%d")),
+                  "J " + "".join(CHIFFRES[c] for c in codes_q),
                   "S " + "".join(CHIFFRES[c] for c in semaine),
                   "N " + "|".join(destinations)]
         lignes += ["P " + ",".join(str(v) for v in p) for p in profils]
